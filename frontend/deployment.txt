@@ -1,0 +1,55 @@
+gcloud artifacts repositories create jobaresure-repo   --repository-format=docker   --location=us-central1   --description="Jobaresure site images"
+
+
+docker tag jobaresure-frontend:latest us-central1-docker.pkg.dev/jobaresurelive/jobaresure-repo/jobaresure-frontend:latest
+docker push us-central1-docker.pkg.dev/jobaresurelive/jobaresure-repo/jobaresure-frontend:latest
+
+gcloud run deploy jobaresure-frontend   --image=us-central1-docker.pkg.dev/jobaresurelive/jobaresure-repo/jobaresure-frontend:latest   --platform=managed   --region=us-central1   --allow-unauthenticated   --port=80   --memory=512Mi
+
+
+gcloud beta run domain-mappings create   --service=jobaresure-frontend   --domain=jobaresure.com   --region=us-central1
+
+
+
+gcloud run services add-iam-policy-binding jobaresure-frontend   --region=us-central1   --member=allUsers   --role=roles/run.invoker
+
+
+gcloud run services add-iam-policy-binding jobaresure-frontend   --region=us-central1   --member=allUsers   --role=roles/run.invoker
+
+
+gcloud run deploy jobaresure-backend   --image=us-central1-docker.pkg.dev/jobaresurelive/jobaresure-repo/jobaresure-backend:latest   --platform=managed   --region=us-central1   --allow-unauthenticated   --memory=512Mi
+
+
+gcloud run deploy jobaresure-backend   --image=us-central1-docker.pkg.dev/jobaresurelive/jobaresure-repo/jobaresure-backend:latest   --platform=managed   --region=us-central1   --allow-unauthenticated   --memory=512Mi   --port=18080
+
+
+gcloud run deploy jobaresure-backend   --image=us-central1-docker.pkg.dev/jobaresurelive/jobaresure-repo/jobaresure-backend:latest   --platform=managed   --region=us-central1   --allow-unauthenticated   --memory=512Mi
+
+
+
+gcloud run deploy jobaresure-frontend   --image=us-central1-docker.pkg.dev/jobaresurelive/jobaresure-repo/jobaresure-frontend:latest   --region=us-central1   --allow-unauthenticated   --port=80
+
+
+
+docker build --build-arg VITE_API_URL=https://api.yourdomain.com/api/v1 -t jobaresure-frontend:latest .
+
+
+docker build --build-arg VITE_API_URL=https://jobaresure-backend-481541572825.us-central1.run.app/api/v1 -t jobaresure-frontend:latest .  
+
+
+
+
+docker build --no-cache -t us-central1-docker.pkg.dev/jobaresurelive/jobaresure-repo/jobaresure-frontend:latest --build-arg VITE_API_URL=https://jobaresure-backend-481541572825.us-central1.run.app/api/v1 .
+
+
+gcloud auth configure-docker us-central1-docker.pkg.dev
+
+
+docker push us-central1-docker.pkg.dev/jobaresurelive/jobaresure-repo/jobaresure-frontend:latest
+
+
+
+gcloud run deploy jobaresure-frontend   --image us-central1-docker.pkg.dev/jobaresurelive/jobaresure-repo/jobaresure-frontend:latest   --region us-central1   --port 80
+
+
+tutorialhubs.com

@@ -1,0 +1,17 @@
+node_modules
+npm-debug.log
+yarn-error.log
+dist
+.git
+.gitignore
+.vscode
+.env
+.env.local
+.env.*.local
+README.md
+Dockerfile*
+docker-compose*
+.oxlintrc.json
+qc
+*.zip
+*.tar.gz

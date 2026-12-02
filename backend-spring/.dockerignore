@@ -1,0 +1,17 @@
+.gradle/
+build/
+bin/
+out/
+.git
+.gitignore
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.env
+data/
+docs/
+postman/
+*.log

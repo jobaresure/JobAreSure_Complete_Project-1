@@ -1,0 +1,349 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&family=Syne:wght@600;700;800&display=swap");
+@import "tailwindcss";
+
+/* ══════════════════════════════════════════════════════════════
+   JOBARESURE — PREMIUM DIGITAL-BANKING DESIGN SYSTEM
+   Warm neutral off-white canvas, bold editorial typography, 
+   modular rounded surfaces, forest green positive accents,
+   and earthy brown brand details.
+   ══════════════════════════════════════════════════════════════ */
+
+@theme {
+  /* ── Brand & Core Palette ──────────────────────────── */
+  --color-primary: #12120B;
+  --color-primary-foreground: #F3F3F2;
+  --color-accent: #6C4938;
+  --color-accent-foreground: #FFFFFF;
+
+  /* ── Reference Specific Tokens ─────────────────────── */
+  --color-background: #F3F3F2;
+  --color-foreground: #12120B;
+  --color-card: #FFFFFF;
+  --color-card-foreground: #12120B;
+  --color-muted: #EBE8E3;
+  --color-muted-foreground: #615F5E;
+  --color-border: #E2DDD5;
+  --color-input: #E2DDD5;
+  --color-ring: #6C4938;
+
+  --color-taupe: #615F5E;
+  --color-beige: #C4B2A5;
+  --color-earth: #6C4938;
+  --color-forest: #35452F;
+  --color-terracotta: #602A0F;
+  --color-copper: #9E6F53;
+  --color-warm-light: #F8F7F4;
+
+  /* ── Semantic ───────────────────────────────────────── */
+  --color-destructive: #602A0F;
+  --color-destructive-foreground: #FFFFFF;
+  --color-success: #35452F;
+  --color-warning: #9E6F53;
+
+  /* ── Typography ─────────────────────────────────────── */
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+
+  /* ── Radius ─────────────────────────────────────────── */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 2.25rem;
+
+  /* ── Shadows ────────────────────────────────────────── */
+  --shadow-card: 0 2px 10px -2px rgba(18, 18, 11, 0.03), 0 1px 3px 0 rgba(18, 18, 11, 0.02);
+  --shadow-elevated: 0 16px 36px -8px rgba(18, 18, 11, 0.06), 0 4px 12px -4px rgba(18, 18, 11, 0.03);
+  --shadow-float: 0 24px 48px -12px rgba(18, 18, 11, 0.1);
+  --shadow-glow: 0 0 40px -8px rgba(108, 73, 56, 0.15);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   BASE RESET
+   ══════════════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  min-height: 100vh;
+  line-height: 1.6;
+  letter-spacing: -0.015em;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+}
+
+input, textarea, select {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   DARK MODE
+   ══════════════════════════════════════════════════════════════ */
+.dark body,
+.dark {
+  --color-background: #12120B;
+  --color-foreground: #F3F3F2;
+  --color-card: #1C1C14;
+  --color-card-foreground: #F3F3F2;
+  --color-muted: #27271E;
+  --color-muted-foreground: #A39F97;
+  --color-border: #2C2C22;
+  --color-input: #2C2C22;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   SCROLLBAR
+   ══════════════════════════════════════════════════════════════ */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: #C4B2A5;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover { background: #9E6F53; }
+.dark ::-webkit-scrollbar-thumb { background: #353528; }
+.dark ::-webkit-scrollbar-thumb:hover { background: #4D4D3B; }
+
+/* ══════════════════════════════════════════════════════════════
+   WARM NEUTRAL SURFACES
+   ══════════════════════════════════════════════════════════════ */
+
+.glass {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid rgba(226, 221, 213, 0.8);
+}
+.dark .glass {
+  background: rgba(28, 28, 20, 0.85);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid rgba(44, 44, 34, 0.8);
+}
+
+.glass-navbar {
+  background: rgba(243, 243, 242, 0.88);
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  border-bottom: 1px solid rgba(226, 221, 213, 0.7);
+}
+.dark .glass-navbar {
+  background: rgba(18, 18, 11, 0.88);
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  border-bottom: 1px solid rgba(44, 44, 34, 0.7);
+}
+
+.glass-navbar-scrolled {
+  background: rgba(243, 243, 242, 0.96);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-bottom: 1px solid rgba(226, 221, 213, 0.9);
+  box-shadow: 0 4px 20px -4px rgba(18, 18, 11, 0.04);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   CARD SYSTEM
+   ══════════════════════════════════════════════════════════════ */
+.card {
+  background-color: var(--color-card);
+  border-radius: var(--radius-2xl);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-hover:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-elevated);
+  border-color: var(--color-beige);
+}
+
+.card-premium {
+  background-color: var(--color-card);
+  border-radius: var(--radius-3xl);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.card-premium:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-float);
+  border-color: var(--color-copper);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   EDITORIAL & BRAND GRADIENTS
+   ══════════════════════════════════════════════════════════════ */
+.gradient-primary {
+  background: linear-gradient(135deg, #12120B 0%, #2B291D 100%);
+}
+
+.gradient-hero {
+  background: radial-gradient(circle at 50% 0%, #F8F7F4 0%, #F3F3F2 60%, #EBE8E3 100%);
+}
+.dark .gradient-hero {
+  background: radial-gradient(circle at 50% 0%, #1E1E14 0%, #12120B 60%, #0A0A06 100%);
+}
+
+.gradient-earth {
+  background: linear-gradient(135deg, #6C4938 0%, #9E6F53 100%);
+}
+
+.gradient-forest {
+  background: linear-gradient(135deg, #35452F 0%, #4D6345 100%);
+}
+
+.text-gradient {
+  background: linear-gradient(135deg, #12120B 0%, #6C4938 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.dark .text-gradient {
+  background: linear-gradient(135deg, #F3F3F2 0%, #C4B2A5 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   BUTTON STYLES
+   ══════════════════════════════════════════════════════════════ */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.625rem;
+  border-radius: var(--radius-2xl);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #F3F3F2;
+  background-color: #12120B;
+  box-shadow: 0 4px 14px -3px rgba(18, 18, 11, 0.25);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.btn-primary:hover {
+  background-color: #26261A;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px -4px rgba(18, 18, 11, 0.35);
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.625rem;
+  border-radius: var(--radius-2xl);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #12120B;
+  background-color: #FFFFFF;
+  border: 1px solid #E2DDD5;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+}
+.btn-secondary:hover {
+  background-color: #F3F3F2;
+  border-color: #C4B2A5;
+  transform: translateY(-1px);
+}
+
+.btn-earth {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.625rem;
+  border-radius: var(--radius-2xl);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #FFFFFF;
+  background-color: #6C4938;
+  box-shadow: 0 4px 14px -3px rgba(108, 73, 56, 0.3);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+  border: none;
+}
+.btn-earth:hover {
+  background-color: #55392B;
+  transform: translateY(-1px);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   BADGES & PILLS
+   ══════════════════════════════════════════════════════════════ */
+.badge-forest {
+  background: rgba(53, 69, 47, 0.08);
+  color: #35452F;
+  border: 1px solid rgba(53, 69, 47, 0.2);
+}
+.dark .badge-forest {
+  background: rgba(53, 69, 47, 0.25);
+  color: #8CA982;
+  border: 1px solid rgba(53, 69, 47, 0.4);
+}
+
+.badge-earth {
+  background: rgba(108, 73, 56, 0.08);
+  color: #6C4938;
+  border: 1px solid rgba(108, 73, 56, 0.2);
+}
+
+.badge-taupe {
+  background: rgba(97, 95, 94, 0.08);
+  color: #615F5E;
+  border: 1px solid rgba(97, 95, 94, 0.2);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   ANIMATIONS & UTILITIES
+   ══════════════════════════════════════════════════════════════ */
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+.animate-fade-in-up { animation: fade-in-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.animate-float-slow { animation: float-slow 5s ease-in-out infinite; }
+
+.focus-ring:focus-visible {
+  outline: 2px solid #6C4938;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
