@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Upload, X, FileText, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { resumeService } from '../../../services/resumeService';
@@ -22,6 +22,16 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
   const [extractedData, setExtractedData] = useState<ResumeData | null>(null);
   const [resumeTitle, setResumeTitle] = useState('Uploaded Resume');
 
+  useEffect(() => {
+    if (!isOpen) {
+      setFile(null);
+      setIsLoading(false);
+      setError(null);
+      setExtractedData(null);
+      setResumeTitle('Uploaded Resume');
+    }
+  }, [isOpen]);
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const selected = e.target.files[0];
@@ -31,6 +41,7 @@ export const ResumeUploadModal: React.FC<ResumeUploadModalProps> = ({
         return;
       }
       setFile(selected);
+      setExtractedData(null);
       setResumeTitle(selected.name.replace(/\.[^/.]+$/, ''));
       setError(null);
     }

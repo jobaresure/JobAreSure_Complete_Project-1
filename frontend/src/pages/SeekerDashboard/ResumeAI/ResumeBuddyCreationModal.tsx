@@ -82,12 +82,31 @@ export const ResumeBuddyCreationModal: React.FC<ResumeBuddyCreationModalProps> =
   const [transcriptionMeta, setTranscriptionMeta] = useState<TranscriptionResult | null>(null);
   const [transcriptView, setTranscriptView] = useState<'english' | 'original'>('english');
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [transcribingElapsed, setTranscribingElapsed] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
+  const transcribeTimerRef = useRef<any>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const audioUrlRef = useRef<string | null>(null);
   const timerRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const replaceAudioUrl = (nextUrl: string | null) => {
+    if (audioUrlRef.current && audioUrlRef.current !== nextUrl) {
+      URL.revokeObjectURL(audioUrlRef.current);
+    }
+    audioUrlRef.current = nextUrl;
+    setAudioUrl(nextUrl);
+  };
+
+  const stopActiveStream = () => {
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+  };
 
   // Extracted Data Review State
   const [extractedData, setExtractedData] = useState<ResumeData | null>(null);
@@ -100,24 +119,58 @@ export const ResumeBuddyCreationModal: React.FC<ResumeBuddyCreationModalProps> =
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (transcribeTimerRef.current) clearInterval(transcribeTimerRef.current);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore cleanup stop errors
+        }
+      }
+      stopActiveStream();
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+        audioUrlRef.current = null;
+      }
+    };
+  }, []);
+
   const resetState = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // ignore stop errors during reset
+      }
+    }
+    stopActiveStream();
+    replaceAudioUrl(null);
     setMode('select');
+    setVoiceMethod('record');
     setTargetRole('Software Developer');
     setResumeTitle('');
     setUserText('');
     setTranscript('');
     setOriginalTranscript('');
     setTranscriptionMeta(null);
+    setTranscriptView('english');
     setAudioBlob(null);
-    setAudioUrl(null);
     setUploadedFile(null);
     setIsRecording(false);
+    setIsExtracting(false);
+    setIsTranscribing(false);
+    setTranscribingElapsed(0);
     setRecordingTime(0);
     setExtractedData(null);
     setMissingFields([]);
     setClarificationQuestions([]);
     setMicError(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
     if (timerRef.current) clearInterval(timerRef.current);
+    if (transcribeTimerRef.current) clearInterval(transcribeTimerRef.current);
   };
 
   // ── Voice Recording Logic ──────────────────────────────────────────────────
@@ -129,8 +182,9 @@ export const ResumeBuddyCreationModal: React.FC<ResumeBuddyCreationModalProps> =
       }
 
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stopActiveStream();
+      mediaStreamRef.current = stream;
       
-      // Determine supported mime type
       let mimeType = 'audio/webm';
       if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
         mimeType = 'audio/webm;codecs=opus';
@@ -152,12 +206,19 @@ export const ResumeBuddyCreationModal: React.FC<ResumeBuddyCreationModalProps> =
 
       mediaRecorder.onstop = () => {
         const blob = new Blob(audioChunksRef.current, { type: mimeType });
+        setUploadedFile(null); // Ensure new recording is never shadowed by a prior uploaded file
         setAudioBlob(blob);
         const url = URL.createObjectURL(blob);
-        setAudioUrl(url);
+        replaceAudioUrl(url);
+        setTranscript('');
+        setOriginalTranscript('');
+        setTranscriptionMeta(null);
 
         // Stop all tracks to release mic
         stream.getTracks().forEach((track) => track.stop());
+        if (mediaStreamRef.current === stream) {
+          mediaStreamRef.current = null;
+        }
       };
 
       mediaRecorder.start();
@@ -182,6 +243,7 @@ export const ResumeBuddyCreationModal: React.FC<ResumeBuddyCreationModalProps> =
       mediaRecorderRef.current.stop();
       setIsRecording(false);
       if (timerRef.current) clearInterval(timerRef.current);
+      if (transcribeTimerRef.current) clearInterval(transcribeTimerRef.current);
     }
   };
 
@@ -204,11 +266,16 @@ export const ResumeBuddyCreationModal: React.FC<ResumeBuddyCreationModalProps> =
     setUploadedFile(file);
     setAudioBlob(file);
     const url = URL.createObjectURL(file);
-    setAudioUrl(url);
+    replaceAudioUrl(url);
+    setTranscript('');
+    setOriginalTranscript('');
+    setTranscriptionMeta(null);
     toast.success(`Selected: ${file.name}`);
   };
 
   const handleTranscribeAudio = async () => {
+    if (isTranscribing) return; // Prevent duplicate concurrent transcription requests
+
     let fileToTranscribe: File | null = null;
 
     if (uploadedFile) {
@@ -224,13 +291,32 @@ export const ResumeBuddyCreationModal: React.FC<ResumeBuddyCreationModalProps> =
     }
 
     setIsTranscribing(true);
+    setTranscribingElapsed(0);
+    if (transcribeTimerRef.current) clearInterval(transcribeTimerRef.current);
+    transcribeTimerRef.current = setInterval(() => {
+      setTranscribingElapsed((prev) => prev + 1);
+    }, 1000);
+
     try {
-      toast.loading('Multilingual speech recognition & translation with Whisper...', { id: 'transcribe' });
+      toast.loading(
+        'Transcribing audio with Multilingual Whisper... Longer recordings (5–10 min) may take a few minutes.',
+        { id: 'transcribe' }
+      );
       const result = await resumeService.transcribeAudio(fileToTranscribe);
-      
+
+      const finalEnglish = (result.english_transcript || result.transcript || '').trim();
+      const finalOriginal = (result.original_transcript || result.transcript || '').trim();
+      if (!finalEnglish && !finalOriginal) {
+        toast.error(
+          'Transcription returned empty text. No audible speech was detected — please upload a clearer recording.',
+          { id: 'transcribe' }
+        );
+        return;
+      }
+
       setTranscriptionMeta(result);
-      setTranscript(result.english_transcript || result.transcript);
-      setOriginalTranscript(result.original_transcript || result.transcript);
+      setTranscript(finalEnglish || finalOriginal);
+      setOriginalTranscript(finalOriginal || finalEnglish);
       setTranscriptView('english');
 
       toast.success(
@@ -241,9 +327,28 @@ export const ResumeBuddyCreationModal: React.FC<ResumeBuddyCreationModalProps> =
       );
     } catch (err: any) {
       console.error('Transcription error:', err);
-      const msg = err.response?.data?.detail || err.message || 'Speech transcription failed.';
+      const status = err.response?.status;
+      const serverMsg = err.response?.data?.message || err.response?.data?.detail;
+      let msg: string;
+      if (err.code === 'ECONNABORTED' || status === 504) {
+        msg = serverMsg || 'Transcription timed out. Please try a shorter recording or retry.';
+      } else if (err.code === 'ERR_NETWORK' || status === 503) {
+        msg = serverMsg || 'Transcription backend is unavailable. Please ensure Spring Boot and Python AI services are running.';
+      } else if (status === 413) {
+        msg = serverMsg || 'Uploaded audio file is too large (max 25 MB).';
+      } else if (status === 400) {
+        msg = serverMsg || 'Unsupported or invalid audio file. Please upload MP3, WAV, M4A, OGG, or WEBM audio.';
+      } else if (status === 502 || status === 500) {
+        msg = serverMsg || 'Whisper processing failed while transcribing this audio file.';
+      } else {
+        msg = serverMsg || err.message || 'Speech transcription failed.';
+      }
       toast.error(msg, { id: 'transcribe' });
     } finally {
+      if (transcribeTimerRef.current) {
+        clearInterval(transcribeTimerRef.current);
+        transcribeTimerRef.current = null;
+      }
       setIsTranscribing(false);
     }
   };
@@ -256,6 +361,9 @@ export const ResumeBuddyCreationModal: React.FC<ResumeBuddyCreationModalProps> =
     }
 
     setIsExtracting(true);
+    setExtractedData(null);
+    setMissingFields([]);
+    setClarificationQuestions([]);
     try {
       toast.loading('Analyzing background & extracting structured resume details...', { id: 'extract' });
       
@@ -631,7 +739,7 @@ export const ResumeBuddyCreationModal: React.FC<ResumeBuddyCreationModalProps> =
                         >
                           {isTranscribing ? (
                             <>
-                              <Loader2 className="w-4 h-4 animate-spin" /> Transcribing with Multilingual Whisper...
+                              <Loader2 className="w-4 h-4 animate-spin" /> Transcribing ({formatTime(transcribingElapsed)})...
                             </>
                           ) : (
                             <>
@@ -702,7 +810,7 @@ export const ResumeBuddyCreationModal: React.FC<ResumeBuddyCreationModalProps> =
                         >
                           {isTranscribing ? (
                             <>
-                              <Loader2 className="w-4 h-4 animate-spin" /> Processing with Whisper...
+                              <Loader2 className="w-4 h-4 animate-spin" /> Processing with Whisper ({formatTime(transcribingElapsed)})...
                             </>
                           ) : (
                             <>
@@ -888,7 +996,8 @@ export const ResumeBuddyCreationModal: React.FC<ResumeBuddyCreationModalProps> =
                     </label>
                     <input
                       type="text"
-                      value={extractedData.personal_details.job_title || targetRole}
+                      placeholder="e.g. Software Developer"
+                      value={extractedData.personal_details.job_title}
                       onChange={(e) => {
                         setTargetRole(e.target.value);
                         setExtractedData({

@@ -1,8 +1,11 @@
 import os
+import re
 import shutil
+import tempfile
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from sqlalchemy.orm import Session
 
 from ..database.database import get_db
@@ -46,15 +49,17 @@ def create_resume(
 ):
     r_data = req.resume_data.dict() if req.resume_data else {}
     
-    # Pre-fill name and email if empty
-    if not r_data.get("personal_details", {}).get("name"):
-        r_data.setdefault("personal_details", {})["name"] = current_user.name
-    if not r_data.get("personal_details", {}).get("email"):
-        r_data.setdefault("personal_details", {})["email"] = current_user.email
-    if not r_data.get("personal_details", {}).get("phone") and current_user.phone:
-        r_data.setdefault("personal_details", {})["phone"] = current_user.phone
-    if not r_data.get("personal_details", {}).get("location") and current_user.location:
-        r_data.setdefault("personal_details", {})["location"] = current_user.location
+    # Pre-fill from authenticated profile ONLY when explicitly requested
+    if req.use_profile_defaults:
+        pd = r_data.setdefault("personal_details", {})
+        if not pd.get("name") and current_user.name:
+            pd["name"] = current_user.name
+        if not pd.get("email") and current_user.email:
+            pd["email"] = current_user.email
+        if not pd.get("phone") and current_user.phone:
+            pd["phone"] = current_user.phone
+        if not pd.get("location") and current_user.location:
+            pd["location"] = current_user.location
 
     score_result = score_resume(r_data, current_user.preferred_sector)
 
@@ -189,28 +194,28 @@ def generate_resume_content(
 ):
     # Case A: Enhance complete ResumeData structure (called by ResumeBuddy Studio)
     if "resumeData" in payload:
-        raw_resume = payload.get("resumeData") or {}
-        target_role = payload.get("targetRole") or raw_resume.get("personal_details", {}).get("job_title", "")
-        template = payload.get("template") or raw_resume.get("template", "modern_ats")
+        raw_resume = dict(payload.get("resumeData") or {})
+        raw_pd = dict(raw_resume.get("personal_details") or {})
+        target_role = (payload.get("targetRole") or raw_pd.get("job_title") or "").strip()
+        template = (payload.get("template") or raw_resume.get("template") or "modern_ats").strip().lower()
+        if template not in {"modern_ats", "classic", "developer", "fresher"}:
+            template = "modern_ats"
 
-        pd = raw_resume.setdefault("personal_details", {})
-        if target_role and not pd.get("job_title"):
-            pd["job_title"] = target_role
-        if current_user:
-            if not pd.get("name") and current_user.name:
-                pd["name"] = current_user.name
-            if not pd.get("email") and current_user.email:
-                pd["email"] = current_user.email
+        if target_role and not raw_pd.get("job_title"):
+            raw_pd["job_title"] = target_role
 
+        raw_resume["personal_details"] = raw_pd
         raw_resume["template"] = template
 
-        # Generate summary if not present or sparse
-        skills = raw_resume.get("skills", [])
-        if not raw_resume.get("summary"):
+        # Only generate summary if not already provided by candidate
+        skills = raw_resume.get("skills", []) or []
+        if not (raw_resume.get("summary") or "").strip():
+            education_list = raw_resume.get("education") or []
+            edu_degree = education_list[0].get("degree", "") if education_list and isinstance(education_list[0], dict) else ""
             raw_resume["summary"] = generate_profile_summary(
-                name=pd.get("name", ""),
-                education=raw_resume.get("education", [{}])[0].get("degree", "") if raw_resume.get("education") else "",
-                experience_years=len(raw_resume.get("experience", [])),
+                name=raw_pd.get("name", ""),
+                education=edu_degree,
+                experience_years=len(raw_resume.get("experience") or []),
                 skills=skills,
                 preferred_sector="",
                 target_job_title=target_role
@@ -311,11 +316,8 @@ def extract_resume_from_text(
         )
 
     resume_data = parse_resume_text(text, target_role=target_role)
-    if current_user:
-        if not resume_data["personal_details"]["name"] and current_user.name:
-            resume_data["personal_details"]["name"] = current_user.name
-        if not resume_data["personal_details"]["email"] and current_user.email:
-            resume_data["personal_details"]["email"] = current_user.email
+    # Never silently inject logged-in user's name/email when extracting from text;
+    # missing fields stay empty so candidates are strictly isolated.
 
     return {
         "success": True,
@@ -361,9 +363,16 @@ def tailor_resume(
 ):
     r_data = {}
     if req.resume_id:
+        if not current_user:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication required to tailor a saved resume by ID.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
         resume = db.query(Resume).filter(Resume.id == req.resume_id, Resume.user_id == current_user.id).first()
-        if resume:
-            r_data = resume.resume_data
+        if not resume:
+            raise HTTPException(status_code=404, detail="Resume not found")
+        r_data = resume.resume_data or {}
     if not r_data and req.resume_data:
         r_data = req.resume_data.dict()
 
@@ -381,31 +390,76 @@ async def upload_and_extract_resume(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user)
 ):
-    allowed_exts = [".pdf", ".docx", ".doc"]
-    ext = os.path.splitext(file.filename)[1].lower()
+    if not file or not file.filename:
+        raise HTTPException(status_code=400, detail="No file was uploaded.")
+
+    allowed_exts = [".pdf", ".docx"]
+    safe_filename = os.path.basename(file.filename)
+    ext = os.path.splitext(safe_filename)[1].lower()
     if ext not in allowed_exts:
-        raise HTTPException(status_code=400, detail="Invalid file format. Upload PDF or DOCX file.")
+        raise HTTPException(status_code=400, detail="Invalid file format. Upload a PDF or DOCX file.")
 
     temp_dir = f"{settings.UPLOAD_DIR}/temp_uploads"
     os.makedirs(temp_dir, exist_ok=True)
-    temp_path = os.path.join(temp_dir, f"upload_{current_user.id}_{file.filename}")
+    temp_path = os.path.join(temp_dir, f"upload_{current_user.id}_{safe_filename}")
 
     with open(temp_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
     try:
-        raw_text = extract_text_from_file(temp_path, file.filename)
+        if os.path.getsize(temp_path) == 0:
+            raise HTTPException(status_code=400, detail="Uploaded resume file is empty (0 bytes).")
+        raw_text = extract_text_from_file(temp_path, safe_filename)
         parsed_data = parse_resume_text(raw_text)
         return {
-            "filename": file.filename,
+            "filename": safe_filename,
             "extracted_data": parsed_data
         }
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
     finally:
         if os.path.exists(temp_path):
             os.remove(temp_path)
 
 
-# ── 13. Download PDF ─────────────────────────────────────────────────────────
+def _safe_filename_part(val: str, fallback: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9_-]+", "_", (val or "").strip()).strip("_")
+    return cleaned or fallback
+
+
+# ── 13. Stateless PDF Generation from Latest Resume Data ─────────────────────
+@router.post("/pdf")
+def generate_resume_pdf_from_data(
+    payload: dict,
+    current_user: Optional[User] = Depends(get_current_user_optional)
+):
+    resume_data = payload.get("resumeData") or payload.get("resume_data") or payload
+    if not isinstance(resume_data, dict):
+        raise HTTPException(status_code=400, detail="Invalid resume data payload.")
+
+    template_name = (
+        payload.get("template")
+        or resume_data.get("template")
+        or "modern_ats"
+    )
+    temp_pdf = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
+    output_path = temp_pdf.name
+    temp_pdf.close()
+
+    generate_pdf_resume(resume_data, output_path, template_name=template_name)
+
+    candidate_name = (resume_data.get("personal_details") or {}).get("name", "")
+    safe_name = _safe_filename_part(candidate_name, "Resume")
+
+    return FileResponse(
+        path=output_path,
+        media_type="application/pdf",
+        filename=f"{safe_name}_Resume.pdf",
+        background=BackgroundTask(lambda p: os.path.exists(p) and os.remove(p), output_path)
+    )
+
+
+# ── 14. Download PDF by Saved Resume ID ──────────────────────────────────────
 @router.post("/{resume_id}/pdf")
 def download_resume_pdf_by_id(
     resume_id: int,
@@ -420,14 +474,15 @@ def download_resume_pdf_by_id(
     os.makedirs(out_dir, exist_ok=True)
     output_path = f"{out_dir}/resume_{current_user.id}_{resume.id}.pdf"
 
-    template_name = resume.template or "modern_ats"
+    template_name = resume.template or resume.resume_data.get("template") or "modern_ats"
     generate_pdf_resume(resume.resume_data, output_path, template_name=template_name)
 
     resume.resume_file = output_path
     db.commit()
 
-    safe_title = (resume.title or "Resume").replace(" ", "_")
-    safe_name = (current_user.name or "User").replace(" ", "_")
+    candidate_name = (resume.resume_data.get("personal_details") or {}).get("name", "")
+    safe_title = _safe_filename_part(resume.title, "Resume")
+    safe_name = _safe_filename_part(candidate_name, "Candidate")
 
     return FileResponse(
         path=output_path,

@@ -20,6 +20,7 @@ public interface ResumeService {
     Map<String, Object> tailorResume(TailorResumeRequest request);
     Map<String, Object> uploadAndExtract(MultipartFile file);
     byte[] generatePdf(Long id, UUID userId);
+    byte[] generatePdfFromData(Object resumeData, String template);
 
     // ResumeBuddy Workflow Endpoints
     Map<String, Object> transcribeAudio(MultipartFile file);

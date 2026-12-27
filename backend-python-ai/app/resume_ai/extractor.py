@@ -62,38 +62,66 @@ SKILL_DICTIONARY = [
 
 
 def extract_text_from_file(file_path: str, filename: str) -> str:
-    """Extract raw text from PDF or DOCX file."""
+    """Extract readable text from PDF, DOCX, or TXT files without silently decoding binary content."""
+    if not os.path.exists(file_path) or os.path.getsize(file_path) == 0:
+        raise ValueError("Uploaded document is empty (0 bytes).")
+
     ext = os.path.splitext(filename)[1].lower()
     text = ""
 
     if ext == ".pdf":
+        pdf_errors = []
         try:
             import pypdf
             reader = pypdf.PdfReader(file_path)
+            pages_text = []
             for page in reader.pages:
                 extracted = page.extract_text()
                 if extracted:
-                    text += extracted + "\n"
-        except Exception:
+                    pages_text.append(extracted)
+            text = "\n".join(pages_text)
+        except Exception as e:
+            pdf_errors.append(f"pypdf: {e}")
             try:
                 from pdfminer.high_level import extract_text as pdf_extract
-                text = pdf_extract(file_path)
-            except Exception:
-                pass
-    elif ext in [".docx", ".doc"]:
+                text = pdf_extract(file_path) or ""
+            except Exception as e2:
+                pdf_errors.append(f"pdfminer: {e2}")
+
+        if not text.strip():
+            if pdf_errors:
+                raise ValueError("Could not parse PDF file. Please ensure the file is a valid, uncorrupted PDF.")
+            raise ValueError("No readable text found in PDF. Scanned image-only PDFs are not supported.")
+
+    elif ext == ".docx":
         try:
             import docx
             doc = docx.Document(file_path)
-            text = "\n".join([p.text for p in doc.paragraphs])
+            parts = [p.text.strip() for p in doc.paragraphs if p.text and p.text.strip()]
+            for table in doc.tables:
+                for row in table.rows:
+                    row_text = " ".join(cell.text.strip() for cell in row.cells if cell.text and cell.text.strip())
+                    if row_text:
+                        parts.append(row_text)
+            text = "\n".join(parts)
         except Exception:
-            pass
+            raise ValueError("Could not parse DOCX file. Please ensure the file is a valid, uncorrupted .docx document.")
 
-    if not text.strip():
+        if not text.strip():
+            raise ValueError("The uploaded DOCX document contains no readable text.")
+
+    elif ext == ".doc":
+        raise ValueError("Legacy .doc binary format is not supported. Please convert and upload as .docx or .pdf.")
+
+    elif ext == ".txt":
         try:
-            with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+            with open(file_path, "r", encoding="utf-8", errors="strict") as f:
                 text = f.read()
-        except Exception:
-            text = ""
+        except UnicodeDecodeError:
+            raise ValueError("Could not decode text file as UTF-8.")
+
+    else:
+        raise ValueError(f"Unsupported document format '{ext}'. Please upload a PDF or DOCX file.")
 
     return text.strip()
 
@@ -183,32 +211,64 @@ def parse_resume_text(raw_text: str, target_role: str = "") -> Dict[str, Any]:
     }
 
 
+NON_NAME_WORDS = {
+    "a", "an", "the", "studying", "looking", "working", "pursuing", "graduating",
+    "fresher", "student", "developer", "engineer", "designer", "analyst", "manager",
+    "experienced", "motivated", "skilled", "interested", "seeking", "software",
+    "frontend", "backend", "fullstack", "full", "stack", "python", "java", "data",
+    "machine", "learning", "artificial", "intelligence", "computer", "science",
+    "from", "at", "in", "with", "currently", "passionate", "based", "living",
+    "located", "certified", "good", "strong", "completed", "doing", "having",
+    "known", "know", "here", "there", "also", "very", "and", "or", "is", "are",
+    "was", "were", "email", "phone", "mobile", "location", "address", "resume",
+    "curriculum", "vitae", "cv", "bio", "profile", "summary", "objective", "skills",
+    "education", "experience", "projects", "contact", "details", "name", "hi", "hello"
+}
+
+
+def _clean_name_candidate(raw: str) -> str:
+    """Validate and clean a candidate name string, rejecting filler/non-name phrases."""
+    if not raw:
+        return ""
+    candidate = raw.splitlines()[0].strip()
+    candidate = re.split(r"[.!?,;:\n]|\s+\b(?:and|from|with|who|at|in|email|phone|mobile|currently|studying|working|looking|completed|skilled|pursuing|i)\b", candidate, flags=re.IGNORECASE)[0].strip(" \t.,;:!?-–—")
+    words = candidate.split()
+    if not (1 <= len(words) <= 4):
+        return ""
+    for w in words:
+        if not re.match(r"^[A-Za-z][A-Za-z'\-]*$", w):
+            return ""
+        if w.lower() in NON_NAME_WORDS:
+            return ""
+    return candidate
+
+
 def _extract_name(text: str) -> str:
-    """Extract name with precision, avoiding false developer fallbacks."""
-    # Pattern 1: Explicit introductions: "My name is X", "I am X", "I'm X"
-    match = re.search(
-        r"(?i)\b(?:my name is|this is|i am|i'm|myself)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3})\b",
+    """Extract name with precision, avoiding false positives and cross-line captures."""
+    for m in re.finditer(
+        r"(?i)\b(?:my\s+name\s+is|this\s+is|i\s+am|i'm|myself)[ \t]+([A-Za-z][A-Za-z'\-]*(?:[ \t]+[A-Za-z][A-Za-z'\-]*){0,3})",
         text
-    )
-    if match:
-        name_candidate = match.group(1).strip()
-        # Avoid common conversational filler
-        if not re.search(r"(?i)\b(a|an|the|studying|looking|working|pursuing|graduating|fresher)\b", name_candidate):
-            return name_candidate
+    ):
+        cleaned = _clean_name_candidate(m.group(1))
+        if cleaned:
+            return cleaned
 
-    # Pattern 2: "Name: <Name>"
-    match = re.search(r"(?i)\bname\s*[:\-]\s*([A-Za-z\s]{2,40})", text)
-    if match:
-        return match.group(1).strip()
+    for m in re.finditer(
+        r"(?i)(?:^|\n)[ \t]*(?:full[ \t]+)?name[ \t]*[:\-][ \t]*([A-Za-z][A-Za-z'\-]*(?:[ \t]+[A-Za-z][A-Za-z'\-]*){0,3})",
+        text
+    ):
+        cleaned = _clean_name_candidate(m.group(1))
+        if cleaned:
+            return cleaned
 
-    # Pattern 3: First line if short and title-like (2-4 words, capitalized)
     lines = [l.strip() for l in text.splitlines() if l.strip()]
     if lines:
         first = lines[0]
         words = first.split()
         if 2 <= len(words) <= 4 and all(w[0].isupper() for w in words if w.isalpha()):
-            if not any(k in first.lower() for k in ["resume", "curriculum", "bio", "profile", "summary"]):
-                return first
+            cleaned = _clean_name_candidate(first)
+            if cleaned and len(cleaned.split()) >= 2:
+                return cleaned
 
     return ""
 
@@ -326,7 +386,7 @@ def _extract_education(text: str) -> List[Dict[str, str]]:
             "year": year,
             "grade": grade,
             "location": "",
-            "description": f"Specialized in {detected_field}" if detected_field and not institution else ""
+            "description": ""
         })
 
     return entries
@@ -443,8 +503,6 @@ def _extract_languages(text: str) -> List[Dict[str, str]]:
     for l in known_langs:
         if re.search(rf"\b{re.escape(l)}\b", text, re.IGNORECASE):
             langs.append({"language": l, "proficiency": "Professional / Fluent"})
-    if not langs:
-        langs.append({"language": "English", "proficiency": "Professional"})
     return langs
 
 
@@ -557,7 +615,7 @@ def _empty_resume_data(target_role: str = "") -> Dict[str, Any]:
         "skills": [],
         "certifications": [],
         "achievements": [],
-        "languages": [{"language": "English", "proficiency": "Professional"}],
+        "languages": [],
         "template": "modern_ats",
         "missing_fields": ["Full Name", "Email Address", "Phone Number", "Education", "Skills"],
         "clarification_questions": ["Please provide your name, contact information, education, and technical skills."]

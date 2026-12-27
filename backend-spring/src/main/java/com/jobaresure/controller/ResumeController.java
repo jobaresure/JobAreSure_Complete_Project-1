@@ -136,11 +136,30 @@ public class ResumeController {
     @Operation(summary = "Download generated PDF for resume")
     public ResponseEntity<byte[]> downloadPdf(@PathVariable Long id) {
         UUID userId = SecurityUtils.getCurrentUser().getId();
+        ResumeDto dto = resumeService.getResumeById(id, userId);
         byte[] pdfBytes = resumeService.generatePdf(id, userId);
 
+        String filename = buildSafeFilename(dto.getResumeData(), dto.getTitle(), "resume_" + id) + ".pdf";
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_PDF);
-        headers.setContentDispositionFormData("attachment", "resume_" + id + ".pdf");
+        headers.setContentDispositionFormData("attachment", filename);
+        headers.setContentLength(pdfBytes.length);
+
+        return new ResponseEntity<>(pdfBytes, headers, HttpStatus.OK);
+    }
+
+    @PostMapping("/pdf")
+    @Operation(summary = "Generate and download PDF from latest raw resume data")
+    public ResponseEntity<byte[]> downloadPdfFromData(@RequestBody Map<String, Object> body) {
+        Object resumeData = body.containsKey("resumeData") ? body.get("resumeData")
+                : body.containsKey("resume_data") ? body.get("resume_data") : body;
+        String template = body.get("template") instanceof String s ? s : null;
+        byte[] pdfBytes = resumeService.generatePdfFromData(resumeData, template);
+
+        String filename = buildSafeFilename(resumeData, null, "resume") + ".pdf";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDispositionFormData("attachment", filename);
         headers.setContentLength(pdfBytes.length);
 
         return new ResponseEntity<>(pdfBytes, headers, HttpStatus.OK);
@@ -150,11 +169,13 @@ public class ResumeController {
     @Operation(summary = "Download generated DOCX for resume")
     public ResponseEntity<byte[]> downloadDocx(@PathVariable Long id) {
         UUID userId = SecurityUtils.getCurrentUser().getId();
+        ResumeDto dto = resumeService.getResumeById(id, userId);
         byte[] docxBytes = resumeService.generateDocx(id, userId);
 
+        String filename = buildSafeFilename(dto.getResumeData(), dto.getTitle(), "resume_" + id) + ".docx";
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
-        headers.setContentDispositionFormData("attachment", "resume_" + id + ".docx");
+        headers.setContentDispositionFormData("attachment", filename);
         headers.setContentLength(docxBytes.length);
 
         return new ResponseEntity<>(docxBytes, headers, HttpStatus.OK);
@@ -163,14 +184,30 @@ public class ResumeController {
     @PostMapping("/docx")
     @Operation(summary = "Generate and download DOCX from raw resume data")
     public ResponseEntity<byte[]> downloadDocxFromData(@RequestBody Map<String, Object> body) {
-        Object resumeData = body.getOrDefault("resumeData", body);
+        Object resumeData = body.containsKey("resumeData") ? body.get("resumeData")
+                : body.containsKey("resume_data") ? body.get("resume_data") : body;
         byte[] docxBytes = resumeService.generateDocxFromData(resumeData);
 
+        String filename = buildSafeFilename(resumeData, null, "resume") + ".docx";
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
-        headers.setContentDispositionFormData("attachment", "resume.docx");
+        headers.setContentDispositionFormData("attachment", filename);
         headers.setContentLength(docxBytes.length);
 
         return new ResponseEntity<>(docxBytes, headers, HttpStatus.OK);
+    }
+
+    @SuppressWarnings("unchecked")
+    private String buildSafeFilename(Object resumeData, String title, String fallback) {
+        String rawName = "";
+        if (resumeData instanceof Map<?, ?> m) {
+            Object pdObj = m.get("personal_details");
+            if (pdObj instanceof Map<?, ?> pd && pd.get("name") != null) {
+                rawName = String.valueOf(pd.get("name")).trim();
+            }
+        }
+        String base = !rawName.isEmpty() ? rawName : (title != null ? title.trim() : "");
+        String cleaned = base.replaceAll("[^A-Za-z0-9_-]+", "_").replaceAll("^_+|_+$", "");
+        return cleaned.isEmpty() ? fallback : cleaned + "_Resume";
     }
 }
