@@ -623,6 +623,221 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
           </div>
         )}
 
+        {/* Certifications, Achievements & Languages Tab */}
+        {activeTab === 'more' && (
+          <div className="space-y-6">
+            {/* Certifications */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">Certifications</h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next: Certification = {
+                      id: Math.random().toString(36).substring(2, 9),
+                      name: '',
+                      issuer: '',
+                      year: '',
+                    };
+                    onChange({ ...resumeData, certifications: [...(resumeData.certifications || []), next] });
+                  }}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-white gradient-primary"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Certification
+                </button>
+              </div>
+              {resumeData.certifications?.map((cert, idx) => (
+                <div key={cert.id || idx} className="p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/40 space-y-2">
+                  <div className="flex justify-between items-center">
+                    <span className="font-bold text-xs text-gray-700 dark:text-gray-300">Certification #{idx + 1}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const list = [...(resumeData.certifications || [])];
+                        list.splice(idx, 1);
+                        onChange({ ...resumeData, certifications: list });
+                      }}
+                      className="p-1 text-red-500 hover:bg-red-50 rounded-lg"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                    <input
+                      type="text"
+                      value={cert.name}
+                      onChange={(e) => {
+                        const list = [...(resumeData.certifications || [])];
+                        list[idx] = { ...list[idx], name: e.target.value };
+                        onChange({ ...resumeData, certifications: list });
+                      }}
+                      placeholder="Certification Name"
+                      className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={cert.issuer}
+                      onChange={(e) => {
+                        const list = [...(resumeData.certifications || [])];
+                        list[idx] = { ...list[idx], issuer: e.target.value };
+                        onChange({ ...resumeData, certifications: list });
+                      }}
+                      placeholder="Issuer"
+                      className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={cert.year}
+                      onChange={(e) => {
+                        const list = [...(resumeData.certifications || [])];
+                        list[idx] = { ...list[idx], year: e.target.value };
+                        onChange({ ...resumeData, certifications: list });
+                      }}
+                      placeholder="Year"
+                      className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 outline-none"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Achievements */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">Honors & Achievements</h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next: Achievement = {
+                      id: Math.random().toString(36).substring(2, 9),
+                      title: '',
+                      description: '',
+                      year: '',
+                    };
+                    onChange({ ...resumeData, achievements: [...(resumeData.achievements || []), next] });
+                  }}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-white gradient-primary"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Achievement
+                </button>
+              </div>
+              {resumeData.achievements?.map((ach, idx) => (
+                <div key={ach.id || idx} className="p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/40 space-y-2">
+                  <div className="flex justify-between items-center">
+                    <span className="font-bold text-xs text-gray-700 dark:text-gray-300">Achievement #{idx + 1}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const list = [...(resumeData.achievements || [])];
+                        list.splice(idx, 1);
+                        onChange({ ...resumeData, achievements: list });
+                      }}
+                      className="p-1 text-red-500 hover:bg-red-50 rounded-lg"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <input
+                      type="text"
+                      value={ach.title}
+                      onChange={(e) => {
+                        const list = [...(resumeData.achievements || [])];
+                        list[idx] = { ...list[idx], title: e.target.value };
+                        onChange({ ...resumeData, achievements: list });
+                      }}
+                      placeholder="Achievement Title"
+                      className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={ach.year}
+                      onChange={(e) => {
+                        const list = [...(resumeData.achievements || [])];
+                        list[idx] = { ...list[idx], year: e.target.value };
+                        onChange({ ...resumeData, achievements: list });
+                      }}
+                      placeholder="Year"
+                      className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 outline-none"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={ach.description}
+                    onChange={(e) => {
+                      const list = [...(resumeData.achievements || [])];
+                      list[idx] = { ...list[idx], description: e.target.value };
+                      onChange({ ...resumeData, achievements: list });
+                    }}
+                    placeholder="Brief description..."
+                    className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs text-gray-900 dark:text-gray-100 outline-none resize-none"
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* Languages */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5" /> Languages
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next: Language = {
+                      id: Math.random().toString(36).substring(2, 9),
+                      language: '',
+                      proficiency: '',
+                    };
+                    onChange({ ...resumeData, languages: [...(resumeData.languages || []), next] });
+                  }}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-white gradient-primary"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Language
+                </button>
+              </div>
+              {resumeData.languages?.map((lang, idx) => (
+                <div key={lang.id || idx} className="flex items-center gap-2.5 text-xs">
+                  <input
+                    type="text"
+                    value={lang.language}
+                    onChange={(e) => {
+                      const list = [...(resumeData.languages || [])];
+                      list[idx] = { ...list[idx], language: e.target.value };
+                      onChange({ ...resumeData, languages: list });
+                    }}
+                    placeholder="Language (e.g. English, Tamil)"
+                    className="flex-1 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={lang.proficiency}
+                    onChange={(e) => {
+                      const list = [...(resumeData.languages || [])];
+                      list[idx] = { ...list[idx], proficiency: e.target.value };
+                      onChange({ ...resumeData, languages: list });
+                    }}
+                    placeholder="Proficiency (e.g. Native, Fluent)"
+                    className="flex-1 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const list = [...(resumeData.languages || [])];
+                      list.splice(idx, 1);
+                      onChange({ ...resumeData, languages: list });
+                    }}
+                    className="p-2 text-red-500 hover:bg-red-50 rounded-lg"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Template Selector Tab */}
         {activeTab === 'template' && (
           <div className="space-y-4">

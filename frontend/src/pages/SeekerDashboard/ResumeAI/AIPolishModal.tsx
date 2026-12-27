@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, X, Check, RefreshCw, AlertCircle, ArrowRight } from 'lucide-react';
 import { resumeService } from '../../../services/resumeService';
@@ -24,6 +24,17 @@ export const AIPolishModal: React.FC<AIPolishModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [polishedResult, setPolishedResult] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setPolishedResult(null);
+      setError(null);
+      setIsLoading(false);
+    } else {
+      setPolishedResult(null);
+      setError(null);
+    }
+  }, [isOpen, section, initialContent]);
 
   const handleRunPolish = async () => {
     if (!initialContent || !initialContent.trim()) {

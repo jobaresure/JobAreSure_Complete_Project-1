@@ -24,6 +24,7 @@ export const ATSAuditModal: React.FC<ATSAuditModalProps> = ({
   const runAudit = async () => {
     setIsLoading(true);
     setError(null);
+    setAtsResult(null);
     try {
       const res = await resumeService.auditATS(resumeData, targetJobTitle);
       if (res) {

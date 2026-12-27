@@ -9,6 +9,8 @@ import {
   normalizeResumeData,
 } from '../types/resume';
 
+const TRANSCRIBE_TIMEOUT_MS = Number(import.meta.env.VITE_TRANSCRIBE_TIMEOUT_MS) || 330000;
+
 export const resumeService = {
   // Get all user resumes
   getResumes: async (): Promise<ResumeModel[]> => {
@@ -131,23 +133,43 @@ export const resumeService = {
     };
   },
 
-  // Download PDF
-  downloadPDF: async (resumeId: number, filename?: string): Promise<void> => {
-    const res = await axiosInstance.post(`/resume/${resumeId}/pdf`, {}, {
-      responseType: 'blob',
-    });
+  // Download PDF (prefers latest live resumeData so unsaved edits are always exported)
+  downloadPDF: async (
+    resumeId?: number,
+    filename?: string,
+    resumeData?: ResumeData,
+    template?: string
+  ): Promise<void> => {
+    let res;
+    if (resumeData) {
+      const normalized = normalizeResumeData(resumeData);
+      res = await axiosInstance.post(
+        '/resume/pdf',
+        {
+          resumeData: normalized,
+          template: template || normalized.template || 'modern_ats',
+        },
+        { responseType: 'blob' }
+      );
+    } else if (resumeId) {
+      res = await axiosInstance.post(`/resume/${resumeId}/pdf`, {}, {
+        responseType: 'blob',
+      });
+    } else {
+      throw new Error('No resume ID or resume data provided for PDF export.');
+    }
     const blob = new Blob([res.data], { type: 'application/pdf' });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = filename || `resume_${resumeId}.pdf`;
+    a.download = filename || `resume_${resumeId || 'download'}.pdf`;
     document.body.appendChild(a);
     a.click();
     window.URL.revokeObjectURL(url);
     document.body.removeChild(a);
   },
 
-  // Speech-to-Text Audio Transcription via Multilingual Whisper
+  // Speech-to-Text Audio Transcription via Multilingual Whisper (extended timeout for 5-10 min audio)
   transcribeAudio: async (file: File): Promise<TranscriptionResult> => {
     const formData = new FormData();
     formData.append('file', file);
@@ -155,6 +177,7 @@ export const resumeService = {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
+      timeout: TRANSCRIBE_TIMEOUT_MS,
     });
     const data = res.data.data || res.data;
     return {
@@ -198,13 +221,16 @@ export const resumeService = {
     return normalizeResumeData(rawData);
   },
 
-  // Download DOCX
+  // Download DOCX (prefers latest live resumeData so unsaved edits are always exported)
   downloadDOCX: async (resumeId?: number, resumeData?: ResumeData, filename?: string): Promise<void> => {
     let res;
-    if (resumeId) {
+    if (resumeData) {
+      const normalized = normalizeResumeData(resumeData);
+      res = await axiosInstance.post('/resume/docx', { resumeData: normalized }, { responseType: 'blob' });
+    } else if (resumeId) {
       res = await axiosInstance.post(`/resume/${resumeId}/docx`, {}, { responseType: 'blob' });
     } else {
-      res = await axiosInstance.post('/resume/docx', { resumeData }, { responseType: 'blob' });
+      throw new Error('No resume ID or resume data provided for DOCX export.');
     }
     const blob = new Blob([res.data], {
       type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

@@ -89,6 +89,14 @@ class LanguageSchema(BaseModel):
         return ensure_str(v)
 
 
+ALLOWED_TEMPLATES = {"modern_ats", "classic", "developer", "fresher"}
+
+
+def normalize_template(v: Any) -> str:
+    t = ensure_str(v).lower()
+    return t if t in ALLOWED_TEMPLATES else "modern_ats"
+
+
 class ResumeDataSchema(BaseModel):
     personal_details: PersonalDetailsSchema = PersonalDetailsSchema()
     summary: str = ""
@@ -101,9 +109,13 @@ class ResumeDataSchema(BaseModel):
     languages: List[LanguageSchema] = []
     template: str = "modern_ats"
 
-    @validator("summary", "template", pre=True, always=True)
+    @validator("summary", pre=True, always=True)
     def validate_str_fields(cls, v):
         return ensure_str(v)
+
+    @validator("template", pre=True, always=True)
+    def validate_template(cls, v):
+        return normalize_template(v)
 
     @validator("skills", pre=True, always=True)
     def validate_skills(cls, v):
@@ -118,6 +130,11 @@ class CreateResumeRequest(BaseModel):
     title: Optional[str] = "My Resume"
     template: Optional[str] = "modern_ats"
     resume_data: Optional[ResumeDataSchema] = ResumeDataSchema()
+    use_profile_defaults: Optional[bool] = False
+
+    @validator("template", pre=True, always=True)
+    def validate_template(cls, v):
+        return normalize_template(v)
 
 
 class PolishRequest(BaseModel):

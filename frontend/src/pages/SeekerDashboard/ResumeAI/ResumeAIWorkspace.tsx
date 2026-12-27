@@ -58,7 +58,11 @@ export function ResumeAIWorkspace() {
 
   const handleCreationComplete = async (title: string, resumeData: ResumeData) => {
     try {
-      const newResume = await resumeService.createResume(title, 'modern_ats', resumeData);
+      const selectedTemplate = resumeData.template || 'modern_ats';
+      const newResume = await resumeService.createResume(title, selectedTemplate, {
+        ...resumeData,
+        template: selectedTemplate,
+      });
       setResumes([newResume, ...resumes]);
       handleSelectResume(newResume);
       toast.success('Resume workspace ready!');
@@ -104,6 +108,7 @@ export function ResumeAIWorkspace() {
         setResumes(resumes.filter((r) => r.id !== id));
         if (activeResume?.id === id) {
           setActiveResume(null);
+          setActiveResumeData(normalizeResumeData(null));
         }
         toast.success('Resume deleted.');
       } catch (err) {
@@ -115,7 +120,16 @@ export function ResumeAIWorkspace() {
   const handleDownloadPDF = async (id: number, title: string) => {
     try {
       toast.loading('Generating PDF...', { id: 'pdf' });
-      await resumeService.downloadPDF(id, `${title.replace(/\s+/g, '_')}.pdf`);
+      const isEditingThis = activeResume?.id === id;
+      const candidateName = (isEditingThis ? activeResumeData : resumes.find((r) => r.id === id)?.resume_data)
+        ?.personal_details?.name?.trim();
+      const safeName = (candidateName || title || 'resume').replace(/[^A-Za-z0-9_-]+/g, '_');
+      await resumeService.downloadPDF(
+        id,
+        `${safeName}.pdf`,
+        isEditingThis ? activeResumeData : undefined,
+        isEditingThis ? activeResumeData.template : undefined
+      );
       toast.success('PDF downloaded!', { id: 'pdf' });
     } catch (err) {
       toast.error('Failed to download PDF.', { id: 'pdf' });
@@ -125,7 +139,11 @@ export function ResumeAIWorkspace() {
   const handleDownloadDOCX = async (id?: number, title?: string) => {
     try {
       toast.loading('Creating DOCX...', { id: 'docx' });
-      await resumeService.downloadDOCX(id, activeResumeData, `${(title || 'resume').replace(/\s+/g, '_')}.docx`);
+      const isEditingThis = id !== undefined && activeResume?.id === id;
+      const dataToExport = isEditingThis ? activeResumeData : (!id ? activeResumeData : undefined);
+      const candidateName = dataToExport?.personal_details?.name?.trim();
+      const safeName = (candidateName || title || 'resume').replace(/[^A-Za-z0-9_-]+/g, '_');
+      await resumeService.downloadDOCX(id, dataToExport, `${safeName}.docx`);
       toast.success('DOCX downloaded!', { id: 'docx' });
     } catch (err) {
       toast.error('Failed to download DOCX.', { id: 'docx' });
@@ -134,7 +152,11 @@ export function ResumeAIWorkspace() {
 
   const handleExtractedSave = async (title: string, data: ResumeData) => {
     try {
-      const created = await resumeService.createResume(title, 'modern_ats', data);
+      const selectedTemplate = data.template || 'modern_ats';
+      const created = await resumeService.createResume(title, selectedTemplate, {
+        ...data,
+        template: selectedTemplate,
+      });
       setResumes([created, ...resumes]);
       handleSelectResume(created);
       toast.success('Extracted resume saved!');
@@ -172,7 +194,10 @@ export function ResumeAIWorkspace() {
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setActiveResume(null)}
+              onClick={() => {
+                setActiveResume(null);
+                setActiveResumeData(normalizeResumeData(null));
+              }}
               className="p-2 rounded-xl border border-gray-200 dark:border-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 text-xs font-semibold flex items-center gap-1.5"
             >
               <ArrowLeft className="w-4 h-4" /> Resumes Dashboard
