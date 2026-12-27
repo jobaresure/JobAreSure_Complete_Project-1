@@ -5,8 +5,11 @@ Powered by faster-whisper and PyAV for robust multilingual audio processing.
 import os
 import tempfile
 import logging
+yuva-resumebuddy-update
 import threading
 import time
+
+main
 from typing import Dict, Any, Optional
 import av
 
@@ -47,8 +50,10 @@ MAX_AUDIO_SIZE_BYTES = 25 * 1024 * 1024  # 25 MB
 class WhisperService:
     _instance = None
     _model = None
+ yuva-resumebuddy-update
     _instance_lock = threading.Lock()
     _model_lock = threading.Lock()
+ main
 
     def __init__(self, model_size: Optional[str] = None):
         self.model_size = model_size or os.environ.get("WHISPER_MODEL_SIZE", "base")
@@ -58,13 +63,18 @@ class WhisperService:
     @classmethod
     def get_instance(cls) -> "WhisperService":
         if cls._instance is None:
+yuva-resumebuddy-update
             with cls._instance_lock:
                 if cls._instance is None:
                     cls._instance = cls()
+
+            cls._instance = cls()
+ main
         return cls._instance
 
     def get_model(self):
         if self._model is None:
+ yuva-resumebuddy-update
             with self._model_lock:
                 if self._model is None:
                     try:
@@ -83,6 +93,18 @@ class WhisperService:
                         raise RuntimeError(
                             f"Speech transcription model '{self.model_size}' is unavailable or failed to initialize: {e}"
                         ) from e
+
+            from faster_whisper import WhisperModel
+            logger.info(
+                f"Loading faster-whisper model: size={self.model_size}, device={self.device}, compute_type={self.compute_type}"
+            )
+            self._model = WhisperModel(
+                self.model_size,
+                device=self.device,
+                compute_type=self.compute_type
+            )
+            logger.info("faster-whisper model loaded and cached in memory.")
+ main
         return self._model
 
     def validate_audio_file(self, file_path: str, original_filename: str):
@@ -132,6 +154,7 @@ class WhisperService:
         self.validate_audio_file(file_path, original_filename)
         model = self.get_model()
 
+yuva-resumebuddy-update
         t_start = time.time()
         audio_duration_hint = 0.0
         try:
@@ -159,6 +182,14 @@ class WhisperService:
             file_path,
             task="transcribe",
             beam_size=beam_size,
+
+        # Step 1: Transcribe original speech and detect language
+        # task="transcribe" generates transcription in spoken language
+        segments_orig, info = model.transcribe(
+            file_path,
+            task="transcribe",
+            beam_size=5,
+main
             vad_filter=True,
             vad_parameters=dict(min_silence_duration_ms=500)
         )
@@ -173,12 +204,19 @@ class WhisperService:
         lang_name = LANGUAGE_MAP.get(detected_lang, detected_lang.title())
 
         # Step 2: If language is not English, translate to English
+ yuva-resumebuddy-update
+
+ main
         if detected_lang != "en":
             segments_trans, _ = model.transcribe(
                 file_path,
                 task="translate",
+ yuva-resumebuddy-update
                 language=detected_lang,
                 beam_size=beam_size,
+
+                beam_size=5,
+ main
                 vad_filter=True,
                 vad_parameters=dict(min_silence_duration_ms=500)
             )
@@ -191,12 +229,16 @@ class WhisperService:
             english_transcript = original_transcript
             is_translated = False
 
+ yuva-resumebuddy-update
         duration = float(info.duration) if hasattr(info, "duration") and info.duration else audio_duration_hint
         elapsed = time.time() - t_start
         logger.info(
             f"Finished Whisper transcription for '{original_filename}' in {elapsed:.2f}s "
             f"(lang={detected_lang}, prob={lang_prob:.3f}, translated={is_translated}, chars={len(english_transcript)})"
         )
+
+        duration = float(info.duration) if hasattr(info, "duration") and info.duration else 0.0
+ main
 
         return {
             "success": True,
